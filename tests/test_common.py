@@ -124,6 +124,21 @@ def test_normalize_does_not_overflow_float16():
     assert np.array_equal(normalized, np.full((1, 1024), 1 / 32))
 
 
+@pytest.mark.parametrize("dim", [1, 0])
+def test_normalize_preserves_direction_when_float32_norm_overflows(dim):
+    # The first row overflows on squaring, the second on summation alone.
+    embeddings = np.array([[3e19, 4e19], [1.5e19, -1.5e19], [3, 4], [0, 0]], dtype=np.float32)
+    if dim == 0:
+        embeddings = embeddings.T
+    expected = normalize(embeddings.astype(np.float64), dim=dim)
+
+    with np.errstate(over="raise", invalid="raise"):
+        normalized = normalize(embeddings, dim=dim)
+
+    assert normalized.dtype == np.float32
+    np.testing.assert_allclose(normalized, expected, rtol=1e-6)
+
+
 def test_iter_batch_accepts_positive_size():
     assert list(iter_batch([1, 2, 3, 4, 5], 3)) == [[1, 2, 3], [4, 5]]
 

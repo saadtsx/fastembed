@@ -24,8 +24,18 @@ def normalize(input_array: NumpyArray, p: int = 2, dim: int = 1, eps: float = 1e
         # which turns the norm into inf and the embedding into zeros
         return normalize(input_array.astype(np.float32), p=p, dim=dim, eps=eps).astype(np.float16)
 
-    # Calculate the Lp norm along the specified dimension
-    norm = np.linalg.norm(input_array, ord=p, axis=dim, keepdims=True)
+    if input_array.dtype == np.float32 and p == 2:
+        # Squaring finite coordinates or summing their squares can overflow.
+        # Only widen on overflow, and keep the norm wide through division.
+        try:
+            with np.errstate(over="raise"):
+                norm = np.linalg.norm(input_array, ord=p, axis=dim, keepdims=True)
+        except FloatingPointError:
+            return normalize(input_array.astype(np.float64), p=p, dim=dim, eps=eps).astype(
+                np.float32
+            )
+    else:
+        norm = np.linalg.norm(input_array, ord=p, axis=dim, keepdims=True)
     norm = np.maximum(norm, eps)  # Avoid division by zero
     normalized_array = input_array / norm
     return normalized_array
